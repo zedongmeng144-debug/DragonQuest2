@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>ドラクエ風RPG</title>
+<style>
+body {
+  font-family: monospace;
+  background-color: black;
+  color: white;
+}
+#game {
+  width: 400px;
+  margin: auto;
+  border: 2px solid white;
+  padding: 10px;
+  position: relative;
+}
+button {
+  margin: 5px;
+  font-size: 16px;
+}
+#monster {
+  text-align: center;
+  margin: 20px 0;
+  font-size: 20px;
+}
+.flash {
+  animation: flashRed 0.3s;
+}
+@keyframes flashRed {
+  0% { background-color: transparent; }
+  50% { background-color: rgba(255,0,0,0.5); }
+  100% { background-color: transparent; }
+}
+.effect {
+  position: absolute;
+  top: 100px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 30px;
+  opacity: 1;
+  animation: fadeOut 0.8s forwards;
+}
+@keyframes fadeOut {
+  0% { opacity: 1; transform: translateX(-50%) scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) scale(0.5); }
+}
+</style>
+</head>
+<body>
+<div id="game">
+  <h2>ドラクエ風RPG</h2>
+  <div id="monster"></div>
+  <div id="text">勇者は旅に出た！</div>
+  <div id="menu">
+    <button onclick="explore()">たたかう</button>
+    <button onclick="rest()">やすむ</button>
+    <button onclick="status()">ステータス</button>
+    <button onclick="magicMenu()">まほう</button>
+  </div>
+  <div id="magicMenu" style="display:none;">
+    <button onclick="castMagic('ホイミ')">ホイミ(回復)</button>
+    <button onclick="castMagic('メラ')">メラ(攻撃)</button>
+    <button onclick="closeMagic()">やめる</button>
+  </div>
+</div>
+
+<script>
+// ==== 効果音 & BGM ====
+const sounds = {
+  battle: new Audio("https://soundeffect-lab.info/sound/various/mp3/battle-start1.mp3"),
+  attack: new Audio("https://soundeffect-lab.info/sound/various/mp3/attack-hit1.mp3"),
+  magic: new Audio("https://soundeffect-lab.info/sound/anime/mp3/magic-fire1.mp3"),
+  heal: new Audio("https://soundeffect-lab.info/sound/anime/mp3/magic-heal1.mp3"),
+  levelup: new Audio("https://soundeffect-lab.info/sound/anime/mp3/decision7.mp3"),
+  gameover: new Audio("https://soundeffect-lab.info/sound/anime/mp3/gameover1.mp3")
+};
+const bgm = {
+  field: new Audio("https://files.catbox.moe/3d3y7w.mp3"), // 冒険風BGM
+  battle: new Audio("https://files.catbox.moe/9ltgya.mp3"), // 戦闘風BGM
+  gameover: new Audio("https://files.catbox.moe/tw4l4y.mp3") // 哀しい曲
+};
+Object.values(bgm).forEach(music => music.loop = true);
+
+function playSound(name) {
+  if (sounds[name]) {
+    sounds[name].currentTime = 0;
+    sounds[name].play();
+  }
+}
+
+function playBGM(name) {
+  stopBGM();
+  if (bgm[name]) {
+    bgm[name].currentTime = 0;
+    bgm[name].play();
+  }
+}
+function stopBGM() {
+  Object.values(bgm).forEach(music => music.pause());
+}
+
+// ==== ゲームデータ ====
+let hero = {name: "ゆうしゃ", hp: 20, maxHp: 20, atk: 5, exp: 0, level: 1, mp: 10, maxMp: 10};
+let currentMonster = null;
+let fighting = false;
+
+let monsterList = [
+  {name: "スライム", hp: 5, atk: 2, exp: 3},
+  {name: "ドラキー", hp: 8, atk: 3, exp: 5},
+  {name: "ゴブリン", hp: 12, atk: 4, exp: 8}
+];
+
+// ==== 表示関連 ====
+function showText(msg) {
+  document.getElementById("text").innerText = msg;
+}
+function showMonster(name) {
+  document.getElementById("monster").innerText = name ? `[ ${name} ]` : "";
+}
+function animateMonster(effectType) {
+  let monsterDiv = document.getElementById("monster");
+  if (effectType === "hit") {
+    monsterDiv.classList.add("flash");
+    setTimeout(() => monsterDiv.classList.remove("flash"), 300);
+  }
+}
+function showEffect(symbol) {
+  let effect = document.createElement("div");
+  effect.className = "effect";
+  effect.innerText = symbol;
+  document.getElementById("game").appendChild(effect);
+  setTimeout(() => effect.remove(), 800);
+}
+
+// ==== ゲーム進行 ====
+function explore() {
+  if (fighting) {
+    showText("今は戦闘中だ！");
+    return;
+  }
+  currentMonster = JSON.parse(JSON.stringify(monsterList[Math.floor(Math.random()*monsterList.length)]));
+  showMonster(currentMonster.name);
+  showText(currentMonster.name + "があらわれた！");
+  playSound("battle");
+  playBGM("battle");
+  fighting = true;
+  fightTurn();
+}
+function fightTurn() {
+  if (!fighting) return;
+  setTimeout(() => {
+    if (currentMonster.hp > 0) {
+      hero.hp -= currentMonster.atk;
+      animateMonster("hit");
+      playSound("attack");
+      if(hero.hp <= 0){
+        hero.hp = 0;
+        showText("ゆうしゃは たおれた… GAME OVER");
+        playSound("gameover");
+        stopBGM();
+        bgm.gameover.loop = false;
+        bgm.gameover.play();
+        fighting = false;
+        showMonster("");
+        return;
+      }
+      fightTurn();
+    }
+  }, 1000);
+}
+function rest() {
+  if (fighting) {
+    showText("戦闘中は休めない！");
+    return;
+  }
+  hero.hp = hero.maxHp;
+  hero.mp = hero.maxMp;
+  showText("HPとMPが全回復した！");
+}
+function status() {
+  showText(`${hero.name} Lv.${hero.level} HP:${hero.hp}/${hero.maxHp} MP:${hero.mp}/${hero.maxMp} 攻撃:${hero.atk} 経験値:${hero.exp}`);
+}
+function levelUp() {
+  let needExp = hero.level * 10;
+  if(hero.exp >= needExp){
+    hero.level++;
+    hero.maxHp += 5;
+    hero.maxMp += 3;
+    hero.atk += 2;
+    hero.hp = hero.maxHp;
+    hero.mp = hero.maxMp;
+    playSound("levelup");
+    showText("レベルがあがった！ Lv." + hero.level);
+  }
+}
+
+// ==== 魔法 ====
+function magicMenu() {
+  document.getElementById("magicMenu").style.display = "block";
+}
+function closeMagic() {
+  document.getElementById("magicMenu").style.display = "none";
+}
+function castMagic(name) {
+  if (name === "ホイミ") {
+    if (hero.mp >= 3) {
+      hero.mp -= 3;
+      hero.hp += 10;
+      if (hero.hp > hero.maxHp) hero.hp = hero.maxHp;
+      showEffect("✨");
+      playSound("heal");
+      showText("ホイミをとなえた！ HPがかいふくした！");
+    } else {
+      showText("MPがたりない！");
+    }
+  }
+  if (name === "メラ") {
+    if (!fighting) {
+      showText("敵がいない！");
+      return;
+    }
+    if (hero.mp >= 4) {
+      hero.mp -= 4;
+      currentMonster.hp -= 8;
+      showEffect("🔥");
+      animateMonster("hit");
+      playSound("magic");
+      showText("メラをとなえた！ " + currentMonster.name + "に8ダメージ！");
+      if (currentMonster.hp <= 0) {
+        showText(currentMonster.name + "をたおした！ 経験値" + currentMonster.exp + "を手に入れた！");
+        hero.exp += currentMonster.exp;
+        levelUp();
+        fighting = false;
+        showMonster("");
+        playBGM("field");
+      }
+    } else {
+      showText("MPがたりない！");
+    }
+  }
+}
+
+// ==== ゲーム開始時にフィールドBGM ====
+playBGM("field");
+</script>
+</body>
+</html>
